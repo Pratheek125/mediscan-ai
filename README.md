@@ -1,38 +1,72 @@
-# MediScan AI — Final-Year Project Edition
+# 🩺 MediScan AI
 
-## Title
 **Explainable AI-Based Multilingual Medical Report Understanding and Longitudinal Health Monitoring System**
 
-## UI upgrade
-The Streamlit dashboard (`ui/app.py`) was redesigned with a modern glass-card layout,
-KPI tiles, tabbed results (Parameters / AI Insights / Translate & Voice / Report & Share),
-color-coded status badges, an interactive Plotly confidence gauge, a deviation bar chart,
-a status donut chart, an animated multi-step analysis progress indicator, and richer
-Patient History / Model Evaluation pages (trend line chart, grouped metric comparison,
-confusion-matrix heatmap). No backend logic, data formats, or file layouts were changed —
-only the presentation layer.
+Upload a lab report PDF and MediScan AI extracts the test values, flags the ones
+outside their reference range, explains them in plain language, and can translate
+and read the explanation aloud in six languages. Each report is saved, so you can
+follow a patient's values over time.
 
-## What was added
-- Native-text + OCR PDF pipeline
-- Medical parameter normalization and reference-range analysis
-- ML ensemble: Logistic Regression, SVM, Random Forest
-- Model confidence and evidence-based explanation
-- Synthetic academic benchmark + reproducible evaluation page
-- SQLite patient history
-- Longitudinal trend graphs
-- Translation to English, Kannada, Hindi, Tamil, Telugu and Malayalam
-- Language-specific TTS
-- Downloadable PDF report
-- Existing optional WhatsApp desktop workflow
-- Streamlit dashboard and safety notices
+![Dashboard after analyzing the bundled sample report](docs/images/dashboard.png)
+*The bundled sample report. The pattern shown for it can vary, see [Known limitations](#known-limitations).*
 
-## Important academic note
-The included ML training set is **synthetically generated** so the project runs without private patient data. Its metrics are demonstrations of the software pipeline, not clinical validation. Do not claim the model diagnoses disease.
+> [!WARNING]
+> This is an academic project, not a medical device. Do not use it for diagnosis
+> or treatment decisions. Its models are trained on **synthetic** data and are not
+> clinically validated.
 
-## Windows setup
-1. Install Python 3.10 or 3.11.
-2. Install Tesseract OCR. The application uses `pytesseract`; if Tesseract is not on PATH, configure `pytesseract.pytesseract.tesseract_cmd` in `ocr/engine.py`.
-3. Run `run_app.bat`, or manually:
+## Features
+
+- **PDF reading:** uses the PDF's own text, rebuilding table rows from their position on the page, and falls back to OCR for scanned pages
+- **Parameter extraction:** recognizes 58 lab parameters covering blood count, diabetes, lipid, kidney, liver, thyroid, iron and vitamin tests
+- **Range check:** marks each value Low, Normal or High with a severity, using the report's own reference interval when one is found
+- **Pattern detection:** Logistic Regression, SVM and Random Forest vote on an overall pattern
+- **Explanation:** lists the values that deviate most from their range
+- **Languages:** English, Kannada, Hindi, Tamil, Telugu and Malayalam, as text and audio
+- **Patient history:** saved reports with a trend chart for each parameter
+- **Sharing:** downloadable PDF report, and optional WhatsApp Desktop delivery on Windows
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Lab report PDF] --> B{Has text?}
+    B -->|yes| C[PyMuPDF<br/>text + table rows]
+    B -->|no, scanned| D[OpenCV + Tesseract<br/>OCR]
+    C --> E[Parser<br/>values, units, ranges]
+    D --> E
+    E --> F[Range check<br/>status + severity]
+    F --> G[ML ensemble<br/>LogReg · SVM · Random Forest]
+    F --> H[Plain-language summary]
+    G --> H
+    H --> I[Translation + audio]
+    H --> J[PDF report / WhatsApp]
+    H --> K[(SQLite<br/>patient history)]
+```
+
+## Tech stack
+
+| Area | Tools |
+|---|---|
+| Interface | Streamlit, Plotly |
+| PDF and OCR | PyMuPDF, OpenCV, Tesseract (`pytesseract`) |
+| Data | pandas, NumPy, SQLite |
+| Machine learning | scikit-learn |
+| Translation and audio | deep-translator (Google Translate), gTTS |
+| Reports and sharing | ReportLab, pywhatkit, PyAutoGUI |
+| CI | GitHub Actions, flake8 |
+
+## Getting started
+
+**You need** Python 3.10 or 3.11, and
+[Tesseract OCR](https://tesseract-ocr.github.io/tessdoc/Installation.html) if you
+want to read scanned PDFs. If Tesseract is not on your PATH, set
+`pytesseract.pytesseract.tesseract_cmd` in `ocr/engine.py`.
+
+**Windows, one step:** run `run_app.bat`. It creates the environment, installs the
+packages and starts the app.
+
+**Windows, manually:**
 
 ```powershell
 python -m venv venv
@@ -41,32 +75,73 @@ pip install -r requirements.txt
 streamlit run ui\app.py
 ```
 
-## Demo flow
-1. Open **Upload & Analyze**.
-2. Enter any patient name.
-3. Upload a medical PDF.
-4. Click **Analyze Report**.
-5. Inspect extracted values, AI pattern, confidence and evidence.
-6. Generate translations/audio/PDF as required.
-7. Open **Patient History** and select a parameter to show longitudinal trends.
-8. Open **Model Evaluation** to demonstrate model comparison and confusion matrices.
-
-## Project defense points
-The core engineering contribution is the integration of OCR/NLP, normalized laboratory features, ensemble ML, explainability, longitudinal analytics and multilingual accessibility into one reproducible application.
-
-## Real-report parser fix
-
-The parser now supports native laboratory PDFs whose table columns are returned by PyMuPDF on separate lines. The OCR layer reconstructs table rows from PDF coordinates before NLP parsing. This prevents false "No supported parameters" messages for text-based reports and preserves the report's own numeric reference intervals when available.
-
-A local regression test can be run with:
+**macOS / Linux** (WhatsApp delivery is Windows only):
 
 ```bash
-python test_real_report.py "path\\to\\report.pdf"
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+streamlit run ui/app.py
 ```
 
-## WhatsApp test scripts
-`test_whatsapp.py` and `test_whatsapp_attachment.py` read the recipient from the `TEST_PHONE`
-environment variable. If WhatsApp Desktop is not installed in the default location, set `WHATSAPP_PATH`.
+## Try it
 
-## Disclaimer
-This is an academic project. It is not a medical device and must not be used for diagnosis or treatment decisions.
+1. Open **Upload & Analyze** and enter any patient name.
+2. Upload `demo/sample_medical_report.pdf` and click **Analyze Report**.
+3. Look through the **Parameters** and **AI Insights** tabs.
+4. Create translations and audio in **Translate & Voice**, or a PDF in **Report & Share**.
+5. Open **Patient History** to see trends. Analyze a second report under the same name to get a line.
+6. Open **Model Evaluation** to compare the three models.
+
+To check extraction on a report from the command line:
+
+```bash
+python test_real_report.py demo/sample_medical_report.pdf
+```
+
+## Privacy
+
+- Uploaded reports, generated files and patient history are stored **unencrypted on your computer**, in `outputs/` and `patient_data/mediscan.db`. Both are git-ignored.
+- **Translation and audio send the explanation text to Google**, including the flagged test names. They only run when you click their buttons, and they need internet access.
+- WhatsApp delivery sends the report through WhatsApp to the number you enter.
+
+## Model evaluation
+
+The models are trained on 1,800 generated samples across seven patterns (normal,
+anemia-like, inflammatory, metabolic, lipid, renal and thyroid), with 25% held out
+for testing. The **Model Evaluation** page shows accuracy, precision, recall, F1 and
+confusion matrices.
+
+High scores there are expected, because the test data comes from the same generator
+as the training data. They show that the pipeline works, not how it would perform on
+real patients.
+
+## Project structure
+
+```
+ui/            Streamlit dashboard and WhatsApp delivery
+ocr/           PDF text extraction and OCR
+parser/        finds parameters, units and reference ranges
+ml_engine/     model training, prediction and explanation
+ml_model/      report type detection and earlier rule-based analysis
+patient_data/  SQLite history and trends
+translator/    translation into six languages
+tts/           audio generation
+utils/         PDF report export
+dataset/       reference range tables
+demo/          sample report
+```
+
+## Known limitations
+
+- When the three models all disagree, the chosen pattern can change between app restarts. The sample report triggers this.
+- Reports that cover several conditions are forced into a single pattern.
+- Table reconstruction is tuned to one four-column lab layout, so other layouts may extract less.
+- Reference ranges are not adjusted for age or sex unless the report prints its own.
+- There are no automated tests for the parser or the models yet.
+
+## WhatsApp test scripts
+
+`test_whatsapp.py` and `test_whatsapp_attachment.py` read the recipient from the
+`TEST_PHONE` environment variable. Set `WHATSAPP_PATH` if WhatsApp Desktop is not in
+its default location.
