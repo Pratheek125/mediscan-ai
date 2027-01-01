@@ -119,14 +119,20 @@ def load_models():
 def predict(extracted):
     models, results = train_models()
     X=feature_frame(extracted)
-    preds=[]
+    preds=[]; totals={}
     for name,m in models.items():
         pred=m.predict(X)[0]
-        prob=float(np.max(m.predict_proba(X)[0])) if hasattr(m,"predict_proba") else 0.0
-        preds.append((name,pred,prob))
-    # ensemble = majority vote, confidence = mean model confidence for chosen label
-    labels=[p[1] for p in preds]; chosen=max(set(labels),key=labels.count)
-    conf=float(np.mean([p[2] for p in preds if p[1]==chosen])) if any(p[1]==chosen for p in preds) else 0.0
+        proba=m.predict_proba(X)[0]
+        preds.append((name,pred,float(np.max(proba))))
+        for label,p in zip(m.classes_,proba):
+            totals[label]=totals.get(label,0.0)+float(p)
+    average={label:total/len(models) for label,total in totals.items()}
+    # Majority vote. Ties go to the label with the highest average probability
+    # across all models (then by name), so the same report always gets the same
+    # result. Confidence is that average, so it drops when the models disagree.
+    labels=[p[1] for p in preds]
+    chosen=max(sorted(set(labels)),key=lambda label:(labels.count(label),average[label]))
+    conf=average[chosen]
     return chosen,conf,preds,results
 
 

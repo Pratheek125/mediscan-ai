@@ -8,7 +8,7 @@ and read the explanation aloud in six languages. Each report is saved, so you ca
 follow a patient's values over time.
 
 ![Dashboard after analyzing the bundled sample report](docs/images/dashboard.png)
-*The bundled sample report. The pattern shown for it can vary, see [Known limitations](#known-limitations).*
+*The dashboard after analyzing the bundled sample report.*
 
 > [!WARNING]
 > This is an academic project, not a medical device. Do not use it for diagnosis
@@ -20,7 +20,7 @@ follow a patient's values over time.
 - **PDF reading:** uses the PDF's own text, rebuilding table rows from their position on the page, and falls back to OCR for scanned pages
 - **Parameter extraction:** recognizes 58 lab parameters covering blood count, diabetes, lipid, kidney, liver, thyroid, iron and vitamin tests
 - **Range check:** marks each value Low, Normal or High with a severity, using the report's own reference interval when one is found
-- **Pattern detection:** Logistic Regression, SVM and Random Forest vote on an overall pattern
+- **Pattern detection:** Logistic Regression, SVM and Random Forest vote on an overall pattern, with a confidence score averaged across all three
 - **Explanation:** lists the values that deviate most from their range
 - **Languages:** English, Kannada, Hindi, Tamil, Telugu and Malayalam, as text and audio
 - **Patient history:** saved reports with a trend chart for each parameter
@@ -134,11 +134,11 @@ demo/          sample report
 
 ## Known limitations
 
-- When the three models all disagree, the chosen pattern can change between app restarts. The sample report triggers this.
+- The three models can disagree, as they do on the sample report. The pattern with the highest average probability then wins, and the lower confidence reflects the disagreement.
 - Reports that cover several conditions are forced into a single pattern.
 - Table reconstruction is tuned to one four-column lab layout, so other layouts may extract less.
 - Reference ranges are not adjusted for age or sex unless the report prints its own.
-- There are no automated tests for the parser or the models yet.
+- Automated tests cover only the ensemble vote (`python -m pytest tests`), not the parser.
 
 ## WhatsApp test scripts
 
